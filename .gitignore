@@ -6,3 +6,14 @@ dist/
 config.json
 log.txt
 *.log
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.key
+secrets/
+credentials/

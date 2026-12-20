@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Mina Tech Manager  (v3.0)
+Mina Tech Manager  (v3.1)
 =========================
 A Windows PC manager inspired by Microsoft PC Manager:
   - Live monitoring for CPU, RAM, and ALL drives (C:, D:, E:, ...).
@@ -73,7 +73,7 @@ IS_WINDOWS = os.name == "nt"
 
 # ----------------------------- constants ----------------------------
 APP_NAME = "Mina Tech Manager"
-APP_VERSION = "3.0"
+APP_VERSION = "3.1"
 DRIVE = "C:\\"
 MB = 1024 ** 2
 GB = 1024 ** 3
@@ -109,6 +109,7 @@ BLOAT_FOLDER_NAMES = {
 }
 
 GEMINI_MODEL_PRESETS = [
+    "gemini-3.5-flash-lite",
     "gemini-2.5-flash",
     "gemini-2.5-pro",
     "gemini-2.0-flash",
@@ -253,7 +254,7 @@ DEFAULTS = {
     "gemini_key_enc": "",
     "gemini_auth_mode": "auto",        # auto or specific strategy
     "gemini_last_working_mode": "",    # cached mode that succeeded last
-    "model": "gemini-2.5-flash",
+    "model": "gemini-3.5-flash-lite",
     "auto_safe": True,                 # safe auto-fix (trim memory) when RAM is high
     "ai_auto": True,                   # ask Gemini by itself when RAM is high / app hangs
     "min_free_gb": 15,
@@ -769,7 +770,7 @@ def _format_gemini_error(code: int | None, detail: str) -> str:
     if code == 403:
         return "خطأ 403 (صلاحية): المشروع لا يملك صلاحية الوصول للموديل أو الفوترة/الحصة مقيّدة. (%s)" % detail[:180]
     if code == 404:
-        return "خطأ 404: اسم الموديل '%s' غير موجود أو غير متاح لمفتاحك. جرّب gemini-2.5-flash." % cfg["model"]
+        return "خطأ 404: اسم الموديل '%s' غير موجود أو غير متاح لمفتاحك. جرّب gemini-3.5-flash-lite." % cfg["model"]
     if code == 429:
         return "خطأ 429: تم تجاوز حد الطلبات (Rate Limit / Quota). انتظر دقيقة وجرّب تاني."
     if code:
@@ -891,6 +892,11 @@ def gemini(prompt: str, system: str | None = None, json_mode: bool = False,
             # Do not burn extra calls if rate-limited
             if "429" in msg:
                 raise RuntimeError(msg)
+    if mode == "auto" and errors:
+        # Keep the complete diagnostic trail: later Vertex Express failures can
+        # otherwise hide the original AI Studio / standard REST authentication error.
+        summary = " | ".join(errors)
+        raise RuntimeError("فشلت كل مسارات Gemini (%d): %s" % (len(errors), summary))
     raise RuntimeError(errors[-1] if errors else "فشل الاتصال بـ Gemini.")
 
 
@@ -1490,6 +1496,31 @@ class App:
         style.configure("TLabel", background=BG, foreground=TEXT, font=FONT)
         style.configure("Card.TLabel", background=CARD, foreground=TEXT, font=FONT)
         style.configure("TCheckbutton", background=BG, foreground=TEXT, font=FONT)
+        # Explicit field colors prevent white-on-white text on Windows' clam theme.
+        style.configure(
+            "TEntry",
+            fieldbackground="#1F2937",
+            foreground="#F9FAFB",
+            insertcolor="#F9FAFB",
+        )
+        style.map(
+            "TEntry",
+            fieldbackground=[("disabled", "#111827"), ("!disabled", "#1F2937")],
+            foreground=[("disabled", "#9CA3AF"), ("!disabled", "#F9FAFB")],
+        )
+        style.configure(
+            "TCombobox",
+            fieldbackground="#1F2937",
+            background="#374151",
+            foreground="#F9FAFB",
+            arrowcolor="#F9FAFB",
+        )
+        style.map(
+            "TCombobox",
+            fieldbackground=[("readonly", "#1F2937"), ("disabled", "#111827"), ("!disabled", "#1F2937")],
+            background=[("active", "#4B5563"), ("readonly", "#374151")],
+            foreground=[("readonly", "#F9FAFB"), ("disabled", "#9CA3AF"), ("!disabled", "#F9FAFB")],
+        )
         style.configure("TButton", padding=(10, 6), font=FONT)
         style.configure("TNotebook", background=BG, borderwidth=0)
         style.configure("TNotebook.Tab", padding=(12, 6), font=FONT)
